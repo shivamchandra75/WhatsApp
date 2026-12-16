@@ -18,7 +18,7 @@ const SidebarHeader: React.FC = () => {
   return (
     <>
       <div className={styles.header}>
-        <h3 className={styles.title}>WhatsUp</h3>
+        <h3 className={styles.title}><img src="/favicon.svg" alt="" className={styles.logo} />Quill</h3>
         <button
           onClick={() => setShowLogoutModal(true)}
           disabled={authLoading}

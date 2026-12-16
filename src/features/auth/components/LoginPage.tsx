@@ -26,15 +26,15 @@ const LoginPage: React.FC = () => {
       <div className={styles.card}>
         <div className={styles.header}>
           <img
-            src="https://upload.wikimedia.org/wikipedia/commons/6/6b/WhatsApp.svg"
-            alt="WhatsApp Logo"
+            src="/favicon.svg"
+            alt="Quill logo"
             className={styles.logo}
           />
-          <h1 className={styles.title}>WhatsApp Web</h1>
+          <h1 className={styles.title}>Quill</h1>
         </div>
         <div className={styles.body}>
           <p className={styles.instructions}>
-            {isLogin ? "Sign in to use WhatsApp on your computer." : "Create an account to get started."}
+            {isLogin ? "Sign in to start chatting." : "Create an account to get started."}
           </p>
 
           <form className={styles.form} onSubmit={handleSubmit}>

@@ -41,7 +41,7 @@ const ChatHeader: React.FC = () => {
         uid: currentUser.uid,
         email: currentUser.email || '',
         displayName: currentUser.displayName || 'Unknown User',
-        status: 'Hey there! I am using WhatsApp.',
+        status: 'Hey there! I am using Quill.',
         isOnline: true,
         unreadCount: 0
       };

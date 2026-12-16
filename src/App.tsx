@@ -35,7 +35,7 @@ export default function App() {
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', backgroundColor: '#f0f2f5' }}>
-        <p>Loading WhatsApp...</p>
+        <p>Loading Quill...</p>
       </div>
     );
   }
