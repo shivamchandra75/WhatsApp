@@ -96,7 +96,7 @@ export const registerUser = createAsyncThunk(
                 email: user.email,
                 displayName: displayName || getName(user.email || 'unknown user'),
                 createdAt: new Date().toISOString(),
-                status: "Hey there! I am using WhatsApp.",
+                status: "Hey there! I am using Quill.",
                 isOnline: true,
             };
             await setDoc(doc(db, 'users', user.uid), docData);
