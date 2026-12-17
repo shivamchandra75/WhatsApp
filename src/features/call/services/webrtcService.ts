@@ -1,5 +1,5 @@
 import { collection, doc, setDoc, getDoc, onSnapshot, updateDoc, addDoc, query, where } from 'firebase/firestore';
-import { db } from '../../../confg/firebase';
+import { auth, db } from '../../../confg/firebase';
 import store from '../../../store/store';
 import {
   setIncomingCall,
@@ -10,19 +10,46 @@ import {
 } from '../callSlice';
 import type { ContactProfile } from '../../users/UserList.types';
 
-const servers = {
-  iceServers: [
-    {
-      urls: ['stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'],
-    },
-    {
-      urls: (import.meta.env.VITE_TURN_SERVER_URL || '').split(','),
-      username: import.meta.env.VITE_TURN_SERVER_USER || '',
-      credential: import.meta.env.VITE_TURN_SERVER_CREDENTIAL || '',
-    },
-  ],
-  iceCandidatePoolSize: 10,
-};
+const STUN_SERVERS: RTCIceServer[] = [
+  { urls: ['stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] },
+];
+
+type TurnServers = { iceServers: RTCIceServer[]; expiresAt: number };
+
+// TURN credentials are short-lived and come from our Netlify Function (netlify/functions/turn-credentials.ts).
+// Fetched right after login because new metered credentials take up to 2 minutes to start working.
+let turnCache: Promise<TurnServers> | null = null;
+
+function loadTurnServers(): Promise<TurnServers> {
+  const request = (async () => {
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) throw new Error('Not signed in');
+    const res = await fetch('/.netlify/functions/turn-credentials', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) throw new Error(`TURN credentials request failed: ${res.status}`);
+    return res.json() as Promise<TurnServers>;
+  })();
+  turnCache = request;
+  request.catch(() => {
+    if (turnCache === request) turnCache = null; // let the next call retry
+  });
+  return request;
+}
+
+async function getIceConfig(): Promise<RTCConfiguration> {
+  try {
+    let turn = await (turnCache ?? loadTurnServers());
+    const msLeft = turn.expiresAt - Date.now();
+    if (msLeft <= 0) turn = await loadTurnServers();
+    else if (msLeft < 60 * 60 * 1000) loadTurnServers(); // refresh in background, use current one now
+    return { iceServers: [...STUN_SERVERS, ...turn.iceServers], iceCandidatePoolSize: 10 };
+  } catch (error) {
+    // Local `npm run dev` has no Netlify Functions, so it always lands here.
+    console.warn('TURN servers unavailable, using STUN only.', error);
+    return { iceServers: STUN_SERVERS, iceCandidatePoolSize: 10 };
+  }
+}
 
 class WebRTCService {
   public pc: RTCPeerConnection | null = null;
@@ -48,8 +75,8 @@ class WebRTCService {
     }
   }
 
-  private initPeerConnection() {
-    this.pc = new RTCPeerConnection(servers);
+  private async initPeerConnection() {
+    this.pc = new RTCPeerConnection(await getIceConfig());
     this.remoteStream = new MediaStream();
 
     if (this.localStream) {
@@ -67,7 +94,7 @@ class WebRTCService {
   }
 
   async createCall(callerProfile: ContactProfile, receiverProfile: ContactProfile) {
-    this.initPeerConnection();
+    await this.initPeerConnection();
 
     const callDoc = doc(collection(db, 'calls'));
     this.callDocRef = callDoc;
@@ -136,7 +163,7 @@ class WebRTCService {
   }
 
   async answerCall(callId: string) {
-    this.initPeerConnection();
+    await this.initPeerConnection();
     const callDoc = doc(db, 'calls', callId);
     this.callDocRef = callDoc;
 
@@ -237,6 +264,7 @@ class WebRTCService {
   }
 
   listenForIncomingCalls(userId: string) {
+    if (!turnCache) loadTurnServers(); // warm up TURN credentials right after login
     const callsQuery = query(
       collection(db, 'calls'),
       where('receiverId', '==', userId),
